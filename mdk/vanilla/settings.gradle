@@ -1,0 +1,50 @@
+pluginManagement {
+    def useJitPack = providers.gradleProperty('sdgUseJitPack').getOrElse('false') == 'true'
+    if (providers.gradleProperty('sdgComposite').isPresent()) {
+        includeBuild(providers.gradleProperty('sdgComposite').get())
+    }
+    repositories {
+        if (providers.gradleProperty('sdgUseMavenLocal').getOrElse('false') == 'true') mavenLocal()
+        if (providers.gradleProperty('sdgPluginRepository').isPresent()) {
+            maven {
+                url = uri(providers.gradleProperty('sdgPluginRepository').get())
+                metadataSources { gradleMetadata(); mavenPom() }
+            }
+        }
+        if (useJitPack) {
+            maven { url = 'https://jitpack.io' }
+        } else {
+            maven {
+                url = 'https://maven.c0d3.top/releases/'
+                content { includeGroupAndSubgroups('io.github.nanoforged') }
+                mavenContent { releasesOnly() }
+            }
+            maven {
+                url = 'https://maven.c0d3.top/snapshots/'
+                content { includeGroupAndSubgroups('io.github.nanoforged') }
+                mavenContent { snapshotsOnly() }
+            }
+        }
+        gradlePluginPortal()
+        mavenCentral()
+        maven { url = 'https://maven.fabricmc.net/' }
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (useJitPack && requested.id.id.startsWith('io.github.nanoforged.sdg')
+                    && !providers.gradleProperty('sdgComposite').isPresent()
+                    && providers.gradleProperty('sdgUseMavenLocal').getOrElse('false') != 'true') {
+                def module = [
+                    'io.github.nanoforged.sdg': 'sdg-core',
+                    'io.github.nanoforged.sdg.game': 'sdg-core',
+                    'io.github.nanoforged.sdg.vanilla': 'sdg-vanilla',
+                    'io.github.nanoforged.sdg.userdev': 'sdg-userdev',
+                    'io.github.nanoforged.sdg.nanoforge': 'sdg-nanoforge'
+                ][requested.id.id]
+                if (module == null) throw new GradleException("Unknown SDG plugin: ${requested.id.id}")
+                useModule("com.github.NanoForged.SectorDevGradle:${module}:${requested.version}")
+            }
+        }
+    }
+}
+rootProject.name = 'example'

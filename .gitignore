@@ -1,5 +1,7 @@
 .gradle/
-build/
-out/
+**/build/
+**/run/
 .idea/
 *.iml
+.vscode/
+__pycache__/

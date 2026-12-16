@@ -1,0 +1,61 @@
+plugins {
+    id 'io.github.nanoforged.sdg.nanoforge' version "${sdgVersion}"
+}
+
+group = 'example'
+version = '1.0.0'
+
+repositories {
+    if (providers.gradleProperty('sdgUseMavenLocal').getOrElse('false') == 'true') mavenLocal()
+    if (providers.gradleProperty('sdgDependencyRepository').isPresent()) {
+        maven {
+            url = uri(providers.gradleProperty('sdgDependencyRepository').get())
+            metadataSources { gradleMetadata(); mavenPom() }
+        }
+    }
+    maven {
+        url = 'https://maven.c0d3.top/releases/'
+        content { includeGroupAndSubgroups('io.github.nanoforged') }
+        mavenContent { releasesOnly() }
+    }
+    maven {
+        url = 'https://maven.c0d3.top/snapshots/'
+        content { includeGroupAndSubgroups('io.github.nanoforged') }
+        mavenContent { snapshotsOnly() }
+    }
+    maven {
+        url = 'https://jitpack.io'
+        metadataSources { gradleMetadata(); mavenPom() }
+        content { includeGroupByRegex 'com\\.github\\..*' }
+    }
+    mavenCentral()
+    maven {
+        url = 'https://maven.fabricmc.net/'
+        content { includeGroup 'net.fabricmc' }
+    }
+    maven {
+        url = 'https://maven.neoforged.net/releases/'
+        content { includeGroupByRegex 'net\\.neoforged(\\..*)?' }
+    }
+    maven {
+        url = 'https://nexus.gtnewhorizons.com/repository/releases/'
+        content { includeGroupByRegex 'com\\.gtnewhorizons(\\..*)?' }
+    }
+}
+
+starsector {
+    // NanoForge's userdev bundle pins the game, recipe, tools and optional I18nHook.
+    if (providers.gradleProperty('starsectorLocalGame').isPresent()) {
+        localGameDirectory = file(providers.gradleProperty('starsectorLocalGame').get())
+    }
+    if (providers.gradleProperty('starsectorRecipe').isPresent()) {
+        mappings.recipeDirectory = file(providers.gradleProperty('starsectorRecipe').get())
+    }
+}
+
+userdev {
+    accessTransformers.from('src/main/resources/META-INF/accesstransformer.cfg')
+    mixin {
+        main { configs.add('example.mixins.json') }
+    }
+}

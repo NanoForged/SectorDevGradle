@@ -1,0 +1,34 @@
+import org.gradle.api.credentials.PasswordCredentials
+import org.gradle.api.publish.PublishingExtension
+import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.authentication.http.BasicAuthentication
+
+// Opt in with --init-script. Only the requested build owns publications.
+gradle.projectsEvaluated { build ->
+    if (build.parent != null) return
+    build.rootProject.allprojects.each { project ->
+        def publishing = project.extensions.findByType(PublishingExtension)
+        if (publishing == null) return
+        def publications = publishing.publications.withType(MavenPublication)
+        if (publications.isEmpty()) return
+        if (publications.any { it.groupId != 'io.github.nanoforged' && !it.groupId.startsWith('io.github.nanoforged.') }) {
+            throw new GradleException("Unexpected Maven group for ${project.path}: ${publications*.groupId}")
+        }
+        def channels = publications.collect { it.version.endsWith('-SNAPSHOT') ? 'snapshots' : 'releases' }.toSet()
+        if (channels.size() != 1) {
+            throw new GradleException("Mixed snapshot and release publications in ${project.path}")
+        }
+        def channel = channels.first()
+        def staging = project.providers.gradleProperty('nanoForgedStagingRoot')
+        publishing.repositories.maven {
+            name = 'nanoForged'
+            if (staging.isPresent()) {
+                url = new File(build.rootProject.file(staging.get()), channel).toURI()
+            } else {
+                url = URI.create("https://maven.c0d3.top/${channel}/")
+                credentials(PasswordCredentials)
+                authentication { basic(BasicAuthentication) }
+            }
+        }
+    }
+}
