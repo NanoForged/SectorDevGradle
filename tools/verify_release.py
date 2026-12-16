@@ -19,7 +19,7 @@ import zipfile
 
 
 MAVEN_GROUP = "io.github.nanoforged"
-BOOTSTRAP = ("NanoFormRuntime", "FluxModLoader", "SectorDevGradle", "I18nHook")
+BOOTSTRAP = ("NanoFormRuntime", "FluxModLoader", "SectorDevGradle", "I18nHook", "nanoforge-mdk")
 IGNORED = shutil.ignore_patterns(
     ".git", ".gradle", ".idea", ".vscode", "build", "run", "runs",
     "__pycache__", "*.log", "*.iml", "out", ".gradle-user-home", "node_modules",
@@ -89,6 +89,9 @@ class Verification:
     def artifact_file(self, repo, artifact, suffix=".jar", repository=None):
         return maven_file(repository or self.repository, self.gav(repo, artifact), suffix)
 
+    def mdk_archive(self, kind):
+        return self.artifact_file("nanoforge-mdk", "nanoforge-mdk", f"-{kind}.zip")
+
     def prepare_third_party(self, source):
         verified = []
         target = self.work / "verified-third-party"
@@ -154,6 +157,8 @@ allprojects {
                 f"-PnanoForgedStagingRoot={destination.parent}",
                 f"-PpublicationVersion={version}",
             ]
+            if project.name == "nanoforge-mdk":
+                publication.append(f"-PsdgVersion={self.version}")
             tasks = ["publishAllPublicationsToNanoForgedRepository" if task == "publish" else task
                      for task in tasks]
         command = [
@@ -215,7 +220,7 @@ allprojects {
         for kind in self.args.consumer_kind:
             target = consumers / kind
             target.mkdir(parents=True, exist_ok=True)
-            archive = self.artifact_file("SectorDevGradle", "sdg-core", f"-{kind}-mdk.zip")
+            archive = self.mdk_archive(kind)
             with zipfile.ZipFile(archive) as z:
                 assert "gradlew" in z.namelist() and "gradle/wrapper/gradle-wrapper.jar" in z.namelist()
                 properties = z.read("gradle.properties").decode().splitlines()
@@ -356,7 +361,7 @@ starsector {
         """Install a platform-owned Hook baseline through the published SDG plugin."""
         target = self.work / "consumers" / ("i18n-" + uuid.uuid4().hex[:10])
         target.mkdir(parents=True)
-        archive = self.artifact_file("SectorDevGradle", "sdg-core", "-coremod-mdk.zip")
+        archive = self.mdk_archive("coremod")
         with zipfile.ZipFile(archive) as package:
             package.extractall(target)
         self.game_fixture(target, "fixture", {"fixture/Game": """package fixture;
@@ -540,7 +545,7 @@ public class InstallationProbe {
                                   for field in ("groupId", "artifactId", "version"))
             assert coordinate == self.gav("SectorDevGradle", module), coordinate
         for kind in ("vanilla", "coremod"):
-            assert self.artifact_file("SectorDevGradle", "sdg-core", f"-{kind}-mdk.zip").is_file()
+            assert self.mdk_archive(kind).is_file()
         with zipfile.ZipFile(self.artifact_file("NanoForm", "starsector-nanoform", ".zip")) as z:
             config = json.loads(z.read("config.json"))
             assert self.gav("NanoFormRuntime", "vineflower-sourcefix") in config["functions"]["decompile"]["classpath"]

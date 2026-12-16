@@ -45,38 +45,3 @@ subprojects {
         isReproducibleFileOrder = true
     }
 }
-
-listOf("vanilla", "coremod").forEach { kind ->
-    val mdkVersion = project.version.toString()
-    val stage = tasks.register<Sync>("stage${kind.replaceFirstChar(Char::uppercase)}Mdk") {
-        from("mdk/$kind")
-        filesMatching("gradle.properties") {
-            filter { line -> if (line.startsWith("sdgVersion=")) "sdgVersion=$mdkVersion" else line }
-        }
-        from("gradlew", "gradlew.bat")
-        from("gradle/wrapper") { into("gradle/wrapper") }
-        into(layout.buildDirectory.dir("mdk-templates/$kind"))
-    }
-    tasks.register<Zip>("${kind}MdkZip") {
-        dependsOn(stage)
-        from(stage)
-        archiveFileName.set("sdg-$kind-mdk-${project.version}.zip")
-        destinationDirectory.set(layout.buildDirectory.dir("distributions"))
-        isPreserveFileTimestamps = false
-        isReproducibleFileOrder = true
-    }
-}
-tasks.assemble { dependsOn("vanillaMdkZip", "coremodMdkZip") }
-
-project(":sdg-core").extensions.configure<PublishingExtension> {
-    publications.withType<MavenPublication>().configureEach {
-        if (name == "pluginMaven") {
-            listOf("vanilla", "coremod").forEach { kind ->
-                artifact(rootProject.tasks.named("${kind}MdkZip")) {
-                    classifier = "$kind-mdk"
-                    extension = "zip"
-                }
-            }
-        }
-    }
-}

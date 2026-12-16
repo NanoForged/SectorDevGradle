@@ -12,27 +12,28 @@
 | 加载器 | `io.github.nanoforged.fml` | `FluxModLoader`、`flux-api`、`flux-coremod-compat` | `0.1.0-SNAPSHOT` |
 | RC8 配方 | `io.github.nanoforged` | `starsector-nanoform` | `0.98a-RC8-windows-0.1.0-SNAPSHOT` |
 | 平台 | `io.github.nanoforged.nanoforge` | `NanoForge` | `0.1.0-SNAPSHOT` |
+| 开发模板 | `io.github.nanoforged` | `nanoforge-mdk` | `0.1.0-SNAPSHOT` |
 
-`sdg-core` 附带 `vanilla-mdk@zip` 和 `coremod-mdk@zip`。`NanoForge` 附带 `mixins`、`userdev@zip` 和按需生成的 `patches`。配方 ZIP 的额外游戏库和工具依赖由 `.module` 中的能力声明。Gradle 解析 `io.github.nanoforged.sdg` 及其 `.game`、`.vanilla`、`.userdev`、`.nanoforge` 五个插件标记，前两个都指向 `sdg-core`。
+`NanoForge` 附带 `mixins`、`userdev@zip` 和按需生成的 `patches`。配方 ZIP 的额外游戏库和工具依赖由 `.module` 中的能力声明。Gradle 解析 `io.github.nanoforged.sdg` 及其 `.game`、`.vanilla`、`.userdev`、`.nanoforge` 五个插件标记，前两个都指向 `sdg-core`。
 
 ## 依赖发布顺序
 
 1. 构建 `NanoFormRuntime`、`FluxModLoader`、`I18nHook`。三个 Flux 工件应使用同一版本。
 2. `NanoForm` 将 `sourcefixArtifact` 写进生成的配方 ZIP 和工具能力。配方版本由游戏版本、平台、可选变体和 `recipe.properties` 中的 `revision` 组成。
 3. `NanoForge` 解析 `fluxModLoaderArtifact` 和同版本的兼容层，将 `nanoFormRuntimeArtifact`、`nanoFormRecipeArtifact` 写入 userdev。启用翻译时还要固定 Hook 工具、运行库源码和提取基线。
-4. `SectorDevGradle` 可独立构建。向 Mod 作者提供 MDK 时，先确认该平台的 userdev 和依赖可解析。
+4. `SectorDevGradle` 独立发布插件。发布 `nanoforge-mdk` 前，确认模板选择的 SDG、平台 userdev 和依赖可解析。
 
 各工程的默认值对应上表。更换版本时同步更新消费方的完整坐标。`-PpublicationVersion` 覆盖当前构建的版本，NanoForm 的该参数需要完整配方版本。多个配方共享 `starsector-nanoform` 时，分别修改配方的 `revision` 可以保留各自的游戏版本前缀。
 
 ## 发布到自建 Maven
 
-六个仓库共用 [Gradle 发布脚本](../tools/nanoforged-maven.init.gradle)。发布账号需要对相应仓库的 `io/github/nanoforged/` 子树有写权限，包含插件 marker、工件、校验文件和元数据。凭据由用户级 Gradle 属性 `nanoForgedUsername`、`nanoForgedPassword` 提供，也可用 CI 的 `ORG_GRADLE_PROJECT_nanoForgedUsername` 和 `ORG_GRADLE_PROJECT_nanoForgedPassword` 环境变量。
+七个仓库共用 [Gradle 发布脚本](../tools/nanoforged-maven.init.gradle)。发布账号需要对相应仓库的 `io/github/nanoforged/` 子树有写权限，包含插件 marker、工件、校验文件和元数据。凭据由用户级 Gradle 属性 `nanoForgedUsername`、`nanoForgedPassword` 提供，也可用 CI 的 `ORG_GRADLE_PROJECT_nanoForgedUsername` 和 `ORG_GRADLE_PROJECT_nanoForgedPassword` 环境变量。
 
 在工作区根目录使用 JDK 21 调用各自的 wrapper。下面的命令按依赖顺序上传当前配置的版本。单独更新某个工程时可以只执行该工程对应的命令。
 
 ```powershell
 $publishScript = (Resolve-Path 'SectorDevGradle/tools/nanoforged-maven.init.gradle').Path
-foreach ($repo in 'NanoFormRuntime', 'FluxModLoader', 'I18nHook', 'NanoForm', 'NanoForge', 'SectorDevGradle') {
+foreach ($repo in 'NanoFormRuntime', 'FluxModLoader', 'I18nHook', 'NanoForm', 'NanoForge', 'SectorDevGradle', 'nanoforge-mdk') {
     & ".\$repo\gradlew.bat" -p $repo -I $publishScript publishAllPublicationsToNanoForgedRepository
     if ($LASTEXITCODE -ne 0) { throw "$repo 发布失败" }
 }
@@ -42,11 +43,11 @@ foreach ($repo in 'NanoFormRuntime', 'FluxModLoader', 'I18nHook', 'NanoForm', 'N
 
 ## 消费插件和 MDK
 
-两套 MDK 通过 `pluginManagement` 从 NanoForged Maven 仓库解析标准 Gradle 插件标记。`sdgVersion` 在制作 MDK 时写入。执行 `build` 可在 `build/distributions/` 获取本地副本，Maven 上的 Preview 坐标如下。
+两套开发模板在 [nanoforge-mdk](https://github.com/NanoForged/nanoforge-mdk) 仓库独立构建，使用 `pluginManagement` 从 NanoForged Maven 仓库解析标准 Gradle 插件标记。模板的 `sdgVersion` 选择 SDG 版本。MDK 的 Preview 坐标如下。
 
 ```text
-io.github.nanoforged:sdg-core:0.1.0-SNAPSHOT:vanilla-mdk@zip
-io.github.nanoforged:sdg-core:0.1.0-SNAPSHOT:coremod-mdk@zip
+io.github.nanoforged:nanoforge-mdk:0.1.0-SNAPSHOT:vanilla@zip
+io.github.nanoforged:nanoforge-mdk:0.1.0-SNAPSHOT:coremod@zip
 ```
 
 CoreMod 工程通过 `sdgNanoForgeArtifact` 或 `starsector.nanoforge.artifact` 选择平台版本。维护者可以覆盖以下坐标。
@@ -110,7 +111,7 @@ starsector {
 
 ## 本地发布验收
 
-`tools/verify_release.py` 将六个仓库复制到隔离源码目录，使用文件 Maven 仓库和重定向的 Maven local。默认版本为 `0.1.0-SNAPSHOT`，可通过 `--version` 覆盖。验收按 Maven 元数据选取时间戳快照，并复用 Gradle 第三方依赖缓存。
+`tools/verify_release.py` 将七个仓库复制到隔离源码目录，使用文件 Maven 仓库和重定向的 Maven local。默认版本为 `0.1.0-SNAPSHOT`，可通过 `--version` 覆盖。验收按 Maven 元数据选取时间戳快照，并复用 Gradle 第三方依赖缓存。
 
 ```powershell
 python tools/verify_release.py `

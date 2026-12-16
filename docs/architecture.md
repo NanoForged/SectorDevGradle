@@ -6,7 +6,8 @@ SDG 把 Mod 工程的 Gradle 配置转成编译依赖、游戏工作区和启动
 
 | 仓库或模块 | 负责的内容 | 主要产物 |
 | --- | --- | --- |
-| SectorDevGradle | 消费端 Gradle DSL、游戏获取、编译依赖、Mod 打包、开发运行、MDK | 四个模块、五个插件入口、两套 MDK ZIP |
+| SectorDevGradle | 消费端 Gradle DSL、游戏获取、编译依赖、Mod 打包和开发运行 | 四个模块、五个插件入口 |
+| [nanoforge-mdk](https://github.com/NanoForged/nanoforge-mdk) | 选择 SDG 版本，打包独立示例工程与 Gradle Wrapper | Vanilla 和 CoreMod 两套 ZIP |
 | NanoForm | 按游戏版本、平台、语言和变体维护构建数据 | 配方 ZIP、Gradle dependencies/tools 能力 |
 | NanoFormRuntime | 配方执行图、内容缓存、工具执行、源码补丁与重编译 | Java 21 CLI 和引擎库 |
 | NanoFormRuntime/vineflower-sourcefix | 可泛化的反编译输出修复 | 在官方 Vineflower 中加载的独立插件 |
@@ -178,9 +179,9 @@ Flux 默认执行 `prepare_runtime → discover_mods → assemble_mods → confi
 
 ## 发布边界与 MDK
 
-跨仓库发布验证覆盖 SectorDevGradle、NanoFormRuntime、FluxModLoader、NanoForm、NanoForge 和可选 I18nHook 六个仓库。构建期使用 Java 21 的统一引擎，游戏与插件目标保持 Java 17。SDG 和 I18nHook 可使用 Java 17 构建。
+跨仓库发布验证覆盖 SectorDevGradle、NanoFormRuntime、FluxModLoader、NanoForm、NanoForge、I18nHook 和 nanoforge-mdk 七个仓库。构建期使用 Java 21 的统一引擎，游戏与插件目标保持 Java 17。SDG 和 I18nHook 可使用 Java 17 构建。
 
-五个插件标记指向四个实现模块，`sdg.game` 与 `sdg` 共用 `sdg-core`。两套 MDK 以 `sdg-core` 的 ZIP classifier 发布，内含构建时的插件版本和 Gradle wrapper。消费端通过自建 Maven 的插件标记加载实现模块。
+五个插件标记指向四个实现模块，`sdg.game` 与 `sdg` 共用 `sdg-core`。两套模板由 `nanoforge-mdk` 以独立 Maven 坐标发布。MDK 版本与模板所选的 SDG 版本可分别升级。消费端通过自建 Maven 的插件标记加载实现模块。
 
 默认发布不启用 NanoForge 的游戏工作区，也不自动 include 相邻 checkout。维护者可显式选择 composite、Maven local 或 `gameWorkspace`。具体坐标、发布顺序、所需版本锁定和验证命令见 [发布说明](publishing.md)。
 

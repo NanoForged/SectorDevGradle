@@ -135,7 +135,7 @@ macOS 默认位置依据权威 RC8 档案启动器。发现多个 app 时要求�
 
 `io.github.nanoforged.sdg.userdev` 提供 AT、每个 Java SourceSet 的 Mixin AP/refmap，以及 `reobfJar`。应用该插件不会自动启用映射或 NanoForge。
 
-`io.github.nanoforged.sdg.nanoforge` 应用 Java 和 userdev，默认启用映射与 NanoForge，并将 `coremod.jarFile` 指定的 JAR 挂载到 `mods/coremods`。平台的运行依赖提供 `flux-coremod-compat`，它通过 `IFluxCorePlugin` 的 ServiceLoader 描述符发现插件。[CoreMod 示例](mdk/coremod/README.md)
+`io.github.nanoforged.sdg.nanoforge` 应用 Java 和 userdev，默认启用映射与 NanoForge，并将 `coremod.jarFile` 指定的 JAR 挂载到 `mods/coremods`。平台的运行依赖提供 `flux-coremod-compat`，它通过 `IFluxCorePlugin` 的 ServiceLoader 描述符发现插件。[CoreMod 示例](https://github.com/NanoForged/nanoforge-mdk/tree/main/coremod)
 
 NanoForge 发布同版本的 userdev ZIP，锁定游戏、平台、配方、统一引擎和运行模板。CoreMod 工程选择 NanoForge 即可，平台内部工具由 SDG 自动接线。这对应 NeoForge 发布开发工件、MDG 配置 Mod 工作区的分工。
 
@@ -194,13 +194,13 @@ starsector.injectedSources.from('runtime-sources.jar')
 
 Mixin 默认不用 AP；跨命名空间时可配置 `useAnnotationProcessor = true`、`refmap` 和生产命名空间，并在 Mixin JSON 中声明同名 refmap。AP 会使用从 Tiny 映射生成的 SRG，生成 refmap 和额外映射。AP/refmap 模式与静态 Mixin 重映射互斥。
 
-## 构建 SDG 和 MDK
+## 构建与本地联调
 
 ```
 ./gradlew build
 ./gradlew publishToMavenLocal
 ```
 
-根项目生成 vanillaMdkZip 和 coremodMdkZip。MDK 包含 wrapper、本次构建的插件版本和最小示例。`pluginManagement` 从自建 Maven 解析插件标记。维护者可用 `sdgComposite` 或 `sdgUseMavenLocal` 联调。userdev 插件依赖的 TinyRemapper 来自 Fabric Maven。两套 MDK 同时作为 sdg-core 的 vanilla-mdk/coremod-mdk ZIP classifier 发布。
+SDG 构建生成四个插件实现模块和五个插件标记。Vanilla 与 CoreMod 两套开发模板由 [nanoforge-mdk](https://github.com/NanoForged/nanoforge-mdk) 独立维护和打包。模板通过 `sdgVersion` 选择插件版本，维护者可用 `sdgComposite` 或 `sdgUseMavenLocal` 联调。
 
 配方在 NanoForm 仓库单独执行 `build publishToMavenLocal`。首次本地集成先准备 NanoFormRuntime、Flux 和所需的 I18nHook，再发布 NanoForm 和 NanoForge。使用[本地发布验收](docs/publishing.md#本地发布验收)可直接检查两套 MDK。
