@@ -1,8 +1,7 @@
-"""Build independent snapshots and consume Maven or JitPack coordinates in a file repository.
+"""Build independent source snapshots and consume their publications in a file Maven repository.
 
-Published files are confined to a temporary file repository. This never pushes,
-tags, calls the JitPack build service, downloads game archives, or starts a game.
-Third-party artifacts may use the normal Gradle download cache; Maven local is empty.
+Published files and Maven local are confined to the verification directory.
+The game fixtures use synthetic classes and the normal Gradle dependency cache.
 """
 
 import argparse
@@ -19,7 +18,6 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 
-JITPACK_GROUP = "com.github.NanoForged"
 MAVEN_GROUP = "io.github.nanoforged"
 BOOTSTRAP = ("NanoFormRuntime", "FluxModLoader", "SectorDevGradle", "I18nHook")
 IGNORED = shutil.ignore_patterns(
@@ -63,21 +61,17 @@ class Verification:
         if self.work == self.workspace or self.work in self.workspace.parents:
             raise ValueError("The verification directory must not contain the workspace")
         self.work.mkdir(parents=True, exist_ok=True)
-        self.maven = args.channel == "maven"
-        self.version = args.version or ("0.1.0-SNAPSHOT" if self.maven else "local-validation")
+        self.version = args.version
         self.maven_path = "snapshots" if self.version.endswith("-SNAPSHOT") else "releases"
-        self.repository = self.work / "repository"
-        if self.maven:
-            self.repository /= self.maven_path
+        self.repository = self.work / "repository" / self.maven_path
         self.empty_local = self.work / "empty-maven-local"
         self.logs = self.work / "logs"
         self.logs.mkdir(exist_ok=True)
         self.state_file = self.work / "verification.json"
         self.state = json.loads(self.state_file.read_text("utf-8")) if self.state_file.exists() else {}
-        if self.state and (self.state.get("channel", "jitpack") != args.channel
-                           or self.state.get("version", "local-validation") != self.version):
-            raise ValueError("Choose a separate verification directory for each publication channel and version")
-        self.state["channel"] = args.channel
+        if self.state and (self.state.get("channel") != "maven" or self.state.get("version") != self.version):
+            raise ValueError("Choose a separate verification directory for each Maven version")
+        self.state["channel"] = "maven"
         self.state["version"] = self.version
         self.lock = threading.Lock()
         self.init_script = None
@@ -85,9 +79,6 @@ class Verification:
             self.prepare_third_party(Path(args.third_party_repository).resolve())
 
     def gav(self, repo, artifact):
-        if not self.maven:
-            group = JITPACK_GROUP if repo == "NanoForge" else f"{JITPACK_GROUP}.{repo}"
-            return f"{group}:{artifact}:{self.version}"
         group = MAVEN_GROUP + {"NanoForge": ".nanoforge", "FluxModLoader": ".fml"}.get(repo, "")
         if repo == "I18nHook":
             artifact = "i18nhook-" + artifact
@@ -151,15 +142,13 @@ allprojects {
         shutil.copytree(source, target, ignore=ignore, dirs_exist_ok=True)
         return target
 
-    def run(self, name, project, tasks, properties=(), publish=False, repository_name=None, publish_to=None):
+    def run(self, name, project, tasks, properties=(), publish=False, publish_to=None):
         env = os.environ.copy()
         env["JAVA_HOME"] = self.args.java_home
-        for key in ("JITPACK", "GROUP", "ARTIFACT", "VERSION"):
-            env.pop(key, None)
-        destination = publish_to or self.repository
         publication = []
-        if publish and self.maven:
-            version = self.gav(repository_name or name, name).split(":")[-1]
+        if publish:
+            destination = publish_to or self.repository
+            version = self.gav(project.name, project.name).split(":")[-1]
             publication = [
                 "--init-script", str(Path(__file__).with_name("nanoforged-maven.init.gradle").resolve()),
                 f"-PnanoForgedStagingRoot={destination.parent}",
@@ -167,9 +156,6 @@ allprojects {
             ]
             tasks = ["publishAllPublicationsToNanoForgedRepository" if task == "publish" else task
                      for task in tasks]
-        elif publish:
-            env.update(JITPACK="true", GROUP=JITPACK_GROUP, ARTIFACT=repository_name or name, VERSION=self.version)
-            publication = [f"-PverificationRepository={destination.as_uri()}"]
         command = [
             self.args.gradle, "-p", str(project), *tasks,
             "--no-daemon", "--console=plain", "--stacktrace", "--max-workers=2",
@@ -220,7 +206,7 @@ allprojects {
         return [
             f"-PnanoFormRuntimeArtifact={self.gav('NanoFormRuntime', 'nanoform-runtime')}",
             f"-PfluxModLoaderArtifact={self.gav('FluxModLoader', 'FluxModLoader')}",
-            f"-PnanoFormRecipeArtifact={self.gav('NanoForm', '0.98a-RC8-windows-en-base')}@zip",
+            f"-PnanoFormRecipeArtifact={self.gav('NanoForm', 'starsector-nanoform')}@zip",
             f"-PdependencyRepository={self.repository.as_uri()}",
         ]
 
@@ -234,7 +220,6 @@ allprojects {
                 assert "gradlew" in z.namelist() and "gradle/wrapper/gradle-wrapper.jar" in z.namelist()
                 properties = z.read("gradle.properties").decode().splitlines()
                 assert f"sdgVersion={self.version}" in properties
-                assert f"sdgUseJitPack={str(not self.maven).lower()}" in properties
                 z.extractall(target)
             with (target / "gradle.properties").open("a", encoding="utf-8") as props:
                 props.write(f"\nsdgPluginRepository={self.repository.as_uri()}\n")
@@ -383,9 +368,7 @@ public class Game {
         java = Path(self.args.java_home) / "bin" / ("java.exe" if os.name == "nt" else "java")
         javac = java.with_name("javac.exe" if os.name == "nt" else "javac")
         (target / "access.cfg").write_text("public fixture.Game second()Ljava/lang/String;\n", "utf-8")
-        hook_repository = target / "platform-repository"
-        if self.maven:
-            hook_repository /= self.maven_path
+        hook_repository = target / "platform-repository" / self.maven_path
         build_prefix = f"""
 plugins {{ id 'io.github.nanoforged.sdg.nanoforge' version '{self.version}' }}
 repositories {{
@@ -415,7 +398,7 @@ starsector {
             props.write(f"sdgNanoForgeArtifact={self.gav('NanoForge', 'NanoForge')}\n")
             props.write(f"sdgI18nToolArtifact={self.gav('I18nHook', 'tools')}\n")
             props.write(f"sdgRuntimeArtifact={self.gav('NanoFormRuntime', 'nanoform-runtime')}\n")
-            props.write(f"sdgRecipeArtifact={self.gav('NanoForm', '0.98a-RC8-windows-en-base')}@zip\n")
+            props.write(f"sdgRecipeArtifact={self.gav('NanoForm', 'starsector-nanoform')}@zip\n")
         self.run("i18n-extract", target, ["extractStarsectorI18n", "--configuration-cache"])
         extracted = target / "extracted"
         project = json.loads((extracted / "project.json").read_text("utf-8"))
@@ -429,7 +412,7 @@ starsector {
             f"-Pi18nHookToolArtifact={self.gav('I18nHook', 'tools')}",
             f"-Pi18nHookRuntimeSourcesArtifact={self.gav('I18nHook', 'runtime')}:sources",
             f"-PnanoForgeI18nProject={extracted}",
-        ], publish=True, repository_name="NanoForge", publish_to=hook_repository)
+        ], publish=True, publish_to=hook_repository)
         # The mod selects the platform, not the Hook implementation or its sources.
         properties = (target / "gradle.properties").read_text("utf-8")
         (target / "gradle.properties").write_text("\n".join(
@@ -521,7 +504,7 @@ public class InstallationProbe {
             "SectorDevGradle": ("sdg-core", "sdg-vanilla", "sdg-userdev", "sdg-nanoforge"),
             "NanoFormRuntime": ("nanoform-runtime", "vineflower-sourcefix"),
             "FluxModLoader": ("FluxModLoader", "flux-api", "flux-coremod-compat"),
-            "NanoForm": ("0.98a-RC8-windows-en-base",),
+            "NanoForm": ("starsector-nanoform",),
             "NanoForge": ("NanoForge",),
         }
         required = {self.gav(repo, module) for repo, modules in expected.items() for module in modules}
@@ -532,7 +515,7 @@ public class InstallationProbe {
             assert ":".join(component[key] for key in ("group", "module", "version")) == coordinate, component
             for variant in data["variants"]:
                 for dependency in variant.get("dependencies", []):
-                    if dependency["group"].startswith((MAVEN_GROUP, JITPACK_GROUP)):
+                    if dependency["group"].startswith(MAVEN_GROUP):
                         resolved = f"{dependency['group']}:{dependency['module']}:{dependency['version']['requires']}"
                         assert resolved in required, (coordinate, resolved)
         for artifact in ("tools", "runtime"):
@@ -558,20 +541,18 @@ public class InstallationProbe {
             assert coordinate == self.gav("SectorDevGradle", module), coordinate
         for kind in ("vanilla", "coremod"):
             assert self.artifact_file("SectorDevGradle", "sdg-core", f"-{kind}-mdk.zip").is_file()
-        with zipfile.ZipFile(self.artifact_file("NanoForm", "0.98a-RC8-windows-en-base", ".zip")) as z:
+        with zipfile.ZipFile(self.artifact_file("NanoForm", "starsector-nanoform", ".zip")) as z:
             config = json.loads(z.read("config.json"))
             assert self.gav("NanoFormRuntime", "vineflower-sourcefix") in config["functions"]["decompile"]["classpath"]
             original = self.workspace / "NanoForm/versions/0.98a-RC8/windows/en-base/mappings-named.tiny"
             assert hashlib.sha256(z.read(config["data"]["mappings"])).digest() == hashlib.sha256(original.read_bytes()).digest()
         with zipfile.ZipFile(self.artifact_file("NanoForge", "NanoForge", "-userdev.zip")) as z:
             profile = json.loads(z.read("config.json"))
-            assert profile["recipeArtifact"] == self.gav("NanoForm", "0.98a-RC8-windows-en-base") + "@zip"
+            assert profile["recipeArtifact"] == self.gav("NanoForm", "starsector-nanoform") + "@zip"
             assert profile["runtimeArtifact"] == self.gav("NanoFormRuntime", "nanoform-runtime")
             assert profile["spec"] == 2
             assert "hostArtifact" not in profile
         self.state["metadata"] = dict(moduleCount=len(required), dependencyCoordinatesVerified=True, mappingsUnchanged=True)
-        if not self.maven:
-            self.state["metadata"]["noLocalSnapshotDependencies"] = True
         self.save()
 
 
@@ -596,8 +577,7 @@ def main():
     parser.add_argument("--work-dir", required=True)
     parser.add_argument("--gradle", required=True)
     parser.add_argument("--java-home", required=True)
-    parser.add_argument("--channel", choices=("maven", "jitpack"), default="maven")
-    parser.add_argument("--version", help="Version for the isolated repository, including a possible -SNAPSHOT suffix")
+    parser.add_argument("--version", default="0.1.0-SNAPSHOT", help="Version for the isolated Maven repository")
     parser.add_argument("--phase", choices=("bootstrap", "downstream", "i18n", "consumer", "all"), default="all")
     parser.add_argument("--only", nargs="+", choices=BOOTSTRAP)
     parser.add_argument("--offline", action="store_true")

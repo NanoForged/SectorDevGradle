@@ -2,7 +2,7 @@
 
 Use Java 17 or newer to run Gradle. The mod targets the configured Java 17 toolchain.
 
-The generated archive pins `sdgVersion` to the build version. Gradle resolves the plugin marker from the NanoForged Maven repository for that version. Preview builds use `-SNAPSHOT`. Set `sdgUseJitPack=true` to use a JitPack plugin build.
+The generated archive pins `sdgVersion` to the build version. Gradle resolves the plugin marker from the NanoForged Maven repository for that version. Preview builds use `-SNAPSHOT`.
 
 ```
 ./gradlew build

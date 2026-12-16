@@ -180,7 +180,7 @@ Flux 默认执行 `prepare_runtime → discover_mods → assemble_mods → confi
 
 跨仓库发布验证覆盖 SectorDevGradle、NanoFormRuntime、FluxModLoader、NanoForm、NanoForge 和可选 I18nHook 六个仓库。构建期使用 Java 21 的统一引擎，游戏与插件目标保持 Java 17。SDG 和 I18nHook 可使用 Java 17 构建。
 
-五个插件标记指向四个实现模块，`sdg.game` 与 `sdg` 共用 `sdg-core`。两套 MDK 以 `sdg-core` 的 ZIP classifier 发布，内含构建时的插件版本和 Gradle wrapper。消费端默认通过自建 Maven 的插件标记加载实现模块。JitPack 模式改用 `pluginManagement` 的 `useModule` 规则。
+五个插件标记指向四个实现模块，`sdg.game` 与 `sdg` 共用 `sdg-core`。两套 MDK 以 `sdg-core` 的 ZIP classifier 发布，内含构建时的插件版本和 Gradle wrapper。消费端通过自建 Maven 的插件标记加载实现模块。
 
 默认发布不启用 NanoForge 的游戏工作区，也不自动 include 相邻 checkout。维护者可显式选择 composite、Maven local 或 `gameWorkspace`。具体坐标、发布顺序、所需版本锁定和验证命令见 [发布说明](publishing.md)。
 

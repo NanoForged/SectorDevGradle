@@ -2,7 +2,7 @@
 
 SDG 为 Starsector Mod 提供游戏依赖、元数据、资源打包和开发启动。默认使用 Fossic 上 `uid=3` 发布的英文 ZIP，只读取编译所需的 API 和官方源码。启动游戏、映射和 NanoForge 合成分别按需执行。
 
-完整仓库分工、任务链、缓存、命名空间及运行期边界见 [架构报告](docs/architecture.md)。自建 Maven 快照坐标、MDK 消费、发布顺序及 JitPack 兼容设置见 [发布说明](docs/publishing.md)。
+完整仓库分工、任务链、缓存、命名空间及运行期边界见 [架构报告](docs/architecture.md)。自建 Maven 快照坐标、MDK 消费和发布顺序见 [发布说明](docs/publishing.md)。
 
 ## 单独获取游戏文件
 
@@ -201,6 +201,6 @@ Mixin 默认不用 AP；跨命名空间时可配置 `useAnnotationProcessor = tr
 ./gradlew publishToMavenLocal
 ```
 
-根项目生成 vanillaMdkZip 和 coremodMdkZip。MDK 包含 wrapper、本次构建的插件版本和最小示例。`pluginManagement` 默认从自建 Maven 解析插件标记，`sdgUseJitPack=true` 时使用兼容坐标。维护者可用 `sdgComposite` 或 `sdgUseMavenLocal` 联调。userdev 插件依赖的 TinyRemapper 来自 Fabric Maven。两套 MDK 同时作为 sdg-core 的 vanilla-mdk/coremod-mdk ZIP classifier 发布。
+根项目生成 vanillaMdkZip 和 coremodMdkZip。MDK 包含 wrapper、本次构建的插件版本和最小示例。`pluginManagement` 从自建 Maven 解析插件标记。维护者可用 `sdgComposite` 或 `sdgUseMavenLocal` 联调。userdev 插件依赖的 TinyRemapper 来自 Fabric Maven。两套 MDK 同时作为 sdg-core 的 vanilla-mdk/coremod-mdk ZIP classifier 发布。
 
 配方在 NanoForm 仓库单独执行 `build publishToMavenLocal`。首次本地集成先准备 NanoFormRuntime、Flux 和所需的 I18nHook，再发布 NanoForm 和 NanoForge。使用[本地发布验收](docs/publishing.md#本地发布验收)可直接检查两套 MDK。

@@ -40,47 +40,14 @@ foreach ($repo in 'NanoFormRuntime', 'FluxModLoader', 'I18nHook', 'NanoForm', 'N
 
 `-PnanoForgedStagingRoot=<本地目录>` 将目标切换为本地文件仓库，并保留 `snapshots/` 和 `releases/` 分流。需要连同下游消费一起检查时，使用[本地发布验收](#本地发布验收)。
 
-## JitPack 兼容坐标
-
-各仓库的 `jitpack.yml` 保留独立构建入口。SDG 与 I18nHook 使用 JDK 17，其他四个仓库使用 JDK 21。构建读取 `JITPACK`、`GROUP`、`ARTIFACT` 和 `VERSION`。
-
-表中的 `ref` 代表该仓库实际发布的标签或提交，不表示这些版本已在线存在。
-
-| 仓库 | JitPack GAV |
-| --- | --- |
-| SectorDevGradle | `com.github.NanoForged.SectorDevGradle:sdg-core:ref` 及 sdg-vanilla、sdg-userdev、sdg-nanoforge |
-| NanoFormRuntime | `com.github.NanoForged.NanoFormRuntime:nanoform-runtime:ref` |
-| NanoFormRuntime 插件 | `com.github.NanoForged.NanoFormRuntime:vineflower-sourcefix:ref` |
-| Flux 核心 | `com.github.NanoForged.FluxModLoader:FluxModLoader:ref` |
-| Flux 公共接口 | `com.github.NanoForged.FluxModLoader:flux-api:ref` |
-| Flux CoreMod 兼容层 | `com.github.NanoForged.FluxModLoader:flux-coremod-compat:ref` |
-| NanoForge | `com.github.NanoForged:NanoForge:ref` |
-| NanoForge userdev | `com.github.NanoForged:NanoForge:ref:userdev@zip` |
-| NanoForm RC8 配方 | `com.github.NanoForged.NanoForm:0.98a-RC8-windows-en-base:ref@zip` |
-| I18nHook tools | `com.github.NanoForged.I18nHook:tools:ref` |
-| I18nHook runtime | `com.github.NanoForged.I18nHook:runtime:ref`，另附 `:sources` |
-
-Flux 的三个模块共用一个 group 和 ref。NanoForge 的 `fluxModLoaderArtifact` 填入核心坐标，平台根据该坐标引入同版本的兼容层。升级旧单模块配置时要同步更新 group。NanoForge 自身按单模块发布。NanoForm 在 JitPack 模式下使用配方子项目名作 artifactId，整个仓库共用构建 ref。普通 Maven 发布使用 `starsector-nanoform` 和按游戏版本组成的 version。
-
-MDK 可通过下列 classifier 获取：
-
-```text
-com.github.NanoForged.SectorDevGradle:sdg-core:ref:vanilla-mdk@zip
-com.github.NanoForged.SectorDevGradle:sdg-core:ref:coremod-mdk@zip
-```
-
-MDK ZIP 同时生成到 `build/distributions/`。其中的 `sdgVersion` 在生成时替换为本次发布版本。源码目录里的 SNAPSHOT 用于维护者本地开发，不能据此假定线上已经存在同名发行。
-
-JitPack 模式下，在下游仓库的 `gradle.properties` 中锁定实际发布 ref 对应的完整 GAV。
-
-| 下游仓库 | 必须锁定的属性 |
-| --- | --- |
-| NanoForm | `sourcefixArtifact` |
-| NanoForge | `fluxModLoaderArtifact`、`nanoFormRuntimeArtifact`、`nanoFormRecipeArtifact`（含 @zip） |
-
 ## 消费插件和 MDK
 
-两套 MDK 默认使用自建 Maven。`sdgUseJitPack=true` 时，`pluginManagement` 将 SDG 插件 ID 映射为 JitPack 实现模块。JitPack 构建生成的 MDK 自动启用这个选项。
+两套 MDK 通过 `pluginManagement` 从 NanoForged Maven 仓库解析标准 Gradle 插件标记。`sdgVersion` 在制作 MDK 时写入。执行 `build` 可在 `build/distributions/` 获取本地副本，Maven 上的 Preview 坐标如下。
+
+```text
+io.github.nanoforged:sdg-core:0.1.0-SNAPSHOT:vanilla-mdk@zip
+io.github.nanoforged:sdg-core:0.1.0-SNAPSHOT:coremod-mdk@zip
+```
 
 CoreMod 工程通过 `sdgNanoForgeArtifact` 或 `starsector.nanoforge.artifact` 选择平台版本。维护者可以覆盖以下坐标。
 
@@ -135,7 +102,7 @@ starsector {
 
 ## NanoForge 维护工作区
 
-默认 `build`、`publishToMavenLocal` 和 JitPack 构建生产平台、Mixin 和 userdev 工件。设置 `nanoForgePatchBundle` 可附带已验证的 `patches` classifier。
+默认 `build` 生产平台、Mixin 和 userdev 工件，`publishToMavenLocal` 将它们发布到本地 Maven 仓库。设置 `nanoForgePatchBundle` 可附带已验证的 `patches` classifier。
 
 显式本地 composite 使用 `fluxModLoaderDir`、`nanoFormRuntimeDir`。消费旧的 io.github 本地发布时另加 `useMavenLocal=true`。测试仓库可通过 `dependencyRepository` 设置。
 
@@ -143,7 +110,7 @@ starsector {
 
 ## 本地发布验收
 
-`tools/verify_release.py` 将六个仓库复制到隔离源码目录。默认 `--channel maven` 使用 `0.1.0-SNAPSHOT`，并读取本地文件仓库的时间戳快照。`--version` 可覆盖本次验证版本。`--channel jitpack` 使用单独的 `local-validation` 版本模拟 JitPack。两个渠道分别使用独立的文件 Maven 仓库和重定向的 Maven local，可以复用 Gradle 第三方依赖缓存。
+`tools/verify_release.py` 将六个仓库复制到隔离源码目录，使用文件 Maven 仓库和重定向的 Maven local。默认版本为 `0.1.0-SNAPSHOT`，可通过 `--version` 覆盖。验收按 Maven 元数据选取时间戳快照，并复用 Gradle 第三方依赖缓存。
 
 ```powershell
 python tools/verify_release.py `

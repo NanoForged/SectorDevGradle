@@ -23,11 +23,6 @@ repositories {
         content { includeGroupAndSubgroups('io.github.nanoforged') }
         mavenContent { snapshotsOnly() }
     }
-    maven {
-        url = 'https://jitpack.io'
-        metadataSources { gradleMetadata(); mavenPom() }
-        content { includeGroupByRegex 'com\\.github\\..*' }
-    }
     mavenCentral()
     maven {
         url = 'https://maven.fabricmc.net/'

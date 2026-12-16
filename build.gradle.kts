@@ -1,14 +1,7 @@
 plugins { base }
 
-val jitpack = providers.environmentVariable("JITPACK").map { it == "true" }.getOrElse(false)
-val publicationGroup = providers.gradleProperty("publicationGroup").orElse(
-    if (jitpack) providers.environmentVariable("GROUP").zip(providers.environmentVariable("ARTIFACT")) { group, artifact ->
-        "$group.$artifact"
-    } else provider { "io.github.nanoforged" }
-)
-val publicationVersion = providers.gradleProperty("publicationVersion").orElse(
-    if (jitpack) providers.environmentVariable("VERSION") else provider { "0.1.0-SNAPSHOT" }
-)
+val publicationGroup = providers.gradleProperty("publicationGroup").orElse("io.github.nanoforged")
+val publicationVersion = providers.gradleProperty("publicationVersion").orElse("0.1.0-SNAPSHOT")
 
 allprojects {
     group = publicationGroup.get()
@@ -59,7 +52,6 @@ listOf("vanilla", "coremod").forEach { kind ->
         from("mdk/$kind")
         filesMatching("gradle.properties") {
             filter { line -> if (line.startsWith("sdgVersion=")) "sdgVersion=$mdkVersion" else line }
-            if (jitpack) filter { line -> if (line.startsWith("sdgUseJitPack=")) "sdgUseJitPack=true" else line }
         }
         from("gradlew", "gradlew.bat")
         from("gradle/wrapper") { into("gradle/wrapper") }
